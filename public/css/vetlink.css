@@ -176,3 +176,262 @@ p { margin: 0; }
   .barra, .lateral, .no-imprimir, .cabecera .redondo, .granjas { display: none !important; }
   .app { display: block; } .principal { max-width: none; padding: 0; } body { background: #fff; }
 }
+
+/* Landing pública de VetLink */
+.vl-portada {
+    --vl-ancho: calc(100% - 2 * clamp(16px, 3vw, 64px));
+    --vl-crema: #f7f3e9;
+    --vl-verde: #244a37;
+    --vl-texto: #45574b;
+    min-height: 100vh;
+    background: var(--vl-crema);
+    color: var(--vl-verde);
+    font-family: "Figtree", sans-serif;
+}
+
+.vl-hero {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    min-height: clamp(270px, 25vw, 490px);
+    color: white;
+    background: #463c27;
+}
+
+.vl-paisaje {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 36%;
+}
+
+.vl-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, #27241624, #1e241cca 100%);
+}
+.vl-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--vl-ancho);
+    margin-inline: auto;
+    padding: 18px 0;
+    box-sizing: border-box;
+}
+
+.vl-acceso {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: #fffdf6;
+    color: #244a37;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 2px 12px #102b2029;
+}
+
+.vl-acceso:hover {
+    background: #eaf0e4;
+}
+
+.vl-acceso:focus-visible,
+.vl-roles summary:focus-visible {
+    outline: 3px solid #b87716;
+    outline-offset: 4px;
+}
+
+.vl-mensaje {
+    width: var(--vl-ancho);
+    margin: auto;
+    padding: 24px 0 32px;
+    box-sizing: border-box;
+    text-align: center;
+    text-shadow: 0 2px 12px #10251ccc;
+}
+
+.vl-etiqueta {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+}
+
+.vl-mensaje h1 {
+    color: white;
+    max-width: 24ch;
+    margin: 0 auto;
+    text-wrap: balance;
+    font: 700 clamp(2rem, 4.2vw, 4.5rem)/1.08 "Plus Jakarta Sans", sans-serif;
+    letter-spacing: -.04em;
+}
+
+.vl-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 72px);
+    margin-block: clamp(24px, 3vw, 48px) clamp(38px, 5vw, 80px);
+}
+
+.vl-intro .vl-intro-texto h2 {
+    margin: 12px 0 20px;
+    max-width: 21ch;
+    text-align: left;
+    text-wrap: balance;
+    font-size: clamp(2rem, 3.7vw, 4.8rem);
+    line-height: 1.05;
+}
+
+.vl-intro-texto p {
+    max-width: 58ch;
+    margin: 0;
+    color: var(--vl-texto);
+    font-size: clamp(1rem, 1.3vw, 1.35rem);
+    line-height: 1.55;
+}
+
+.vl-vaca {
+    width: 100%;
+    height: clamp(230px, 24vw, 510px);
+    object-fit: cover;
+    clip-path: url(#marco-vaca);
+}
+
+@media (max-width: 639px) {
+    .vl-intro { grid-template-columns: 1fr; }
+    .vl-vaca { height: auto; aspect-ratio: 2 / 1; }
+}
+.vl-onda {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: clamp(24px, 4vw, 54px);
+    fill: var(--vl-crema);
+    pointer-events: none;
+}
+
+.vl-contenido {
+    width: var(--vl-ancho);
+    margin-inline: auto;
+}
+
+.vl-logo {
+    width: clamp(52px, 5vw, 68px);
+    height: clamp(52px, 5vw, 68px);
+    object-fit: contain;
+}
+
+.vl-contenido h2 {
+    text-align: center;
+    margin: 0 0 20px;
+    color: var(--vl-verde);
+    font: 700 clamp(1.55rem, 3vw, 2.25rem)/1.2 "Plus Jakarta Sans", sans-serif;
+}
+
+.vl-tarjetas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+
+.vl-tarjeta {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px;
+    border: 1px solid #d9dfd0;
+    border-radius: 20px;
+    background: #fffdf7;
+}
+
+.vl-icono {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: #e7eedf;
+    color: var(--vl-verde);
+}
+
+.vl-tarjeta h3 {
+    margin: 0 0 6px;
+    color: var(--vl-verde);
+    font: 700 1.08rem/1.35 "Plus Jakarta Sans", sans-serif;
+}
+
+.vl-tarjeta p,
+.vl-roles p {
+    margin: 0;
+    color: var(--vl-texto);
+    line-height: 1.55;
+}
+
+.vl-roles {
+    margin-top: 24px;
+    border-block: 1px solid #cbd5c5;
+}
+
+.vl-roles summary {
+    padding: 18px 4px;
+    color: var(--vl-verde);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vl-roles p {
+    max-width: 78ch;
+    padding: 0 4px 20px;
+}
+
+.vl-aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 20px 0 0;
+    color: var(--vl-texto);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.vl-aviso svg {
+    display: block;
+    margin-top: 2px;
+}
+
+.vl-pie {
+    padding: 36px 16px 22px;
+    color: var(--vl-texto);
+    text-align: center;
+    font-size: 0.85rem;
+}
+
+@media (min-width: 640px) {
+    .vl-tarjetas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .vl-tarjetas {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .vl-tarjeta {
+        flex-direction: column;
+        padding: 24px;
+    }
+}
