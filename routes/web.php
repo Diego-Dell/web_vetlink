@@ -6,6 +6,9 @@ use Illuminate\Support\Facades\Route;
 
 // 1. Público: landing e iniciar sesión (no hay registro en la web).
 Route::get('/', [AccesoController::class, 'landing'])->name('landing');
+Route::get('/imagenes/landing/ganado-al-atardecer.png', static function () {
+    return response()->file(resource_path('images/landing/ganado-al-atardecer.png'));
+})->name('landing.portada');
 Route::get('/login', [AccesoController::class, 'formulario'])->name('login');
 Route::post('/login', [AccesoController::class, 'entrar'])->middleware('throttle:10,1')->name('login.entrar');
 Route::post('/logout', [AccesoController::class, 'salir'])->name('logout');
