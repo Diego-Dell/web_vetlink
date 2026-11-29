@@ -25,13 +25,17 @@ class ConsultaTest extends TestCase
         return $this->withSession(['vetlink' => ['token' => 't', 'refresh' => 'r', 'vence' => time() + 600, 'cuenta' => 'c1', 'correo' => 'sofia@ejemplo.com', 'nombre' => 'Sofía Rojas']]);
     }
 
-    private function simularSupabase(): void
+    private function simularSupabase(string $rol = 'dueno'): void
     {
         Http::fake([
-            'supabase.prueba/rest/v1/vinculaciones*' => Http::response([['rol' => 'dueno', 'granjas' => ['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]]),
+            'supabase.prueba/rest/v1/cuentas*' => Http::response([['activa' => true, 'administrador_tecnico' => $rol === 'administrador']]),
+            'supabase.prueba/rest/v1/granjas*' => Http::response([['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]),
+            'supabase.prueba/rest/v1/vinculaciones*' => Http::response([['rol' => $rol, 'granjas' => ['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]]),
             'supabase.prueba/rest/v1/fichas_bovinas*' => Http::response([['id' => self::FICHA, 'granja_id' => self::GRANJA, 'identificacion' => 'BO-1042', 'nombre' => 'Luna', 'raza' => 'Holando', 'etapa' => 'vaca', 'nacimiento' => null, 'fecha_baja' => null, 'motivo_baja' => null]]),
             'supabase.prueba/rest/v1/tratamientos*' => Http::response([['id' => self::TRAT, 'ficha_id' => self::FICHA, 'medicamento' => 'Cefalexina', 'dosis' => 5, 'unidad' => 'ml', 'via' => 'Intramuscular', 'frecuencia' => '24 h', 'duracion' => '10 días', 'inicio' => now()->toDateString(), 'fecha_fin' => null, 'anulado' => false, 'retiro' => null]]),
             'supabase.prueba/rest/v1/aplicaciones*' => Http::response([['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento'], ['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento']]),
+            'supabase.prueba/rest/v1/eventos_reproductivos*' => Http::response([['tipo' => 'parto', 'fecha' => '2026-11-22', 'detalle' => 'Parto registrado']]),
+            'supabase.prueba/rest/v1/observaciones_cuidados*' => Http::response([['fecha_hora' => '2026-11-22T12:00:00Z', 'observado' => 'Come bien', 'cuidado_realizado' => 'Agua fresca']]),
             'supabase.prueba/rest/v1/prevenciones*' => Http::response([]),
             'supabase.prueba/rest/v1/atenciones_clinicas*' => Http::response([['fecha' => '2026-11-22T10:00:00Z', 'tipo' => 'diagnostico', 'detalle' => 'Mastitis leve']]),
         ]);
@@ -72,7 +76,14 @@ class ConsultaTest extends TestCase
     {
         $this->simularSupabase();
         $this->conSesion()->get('/app/ganado')->assertOk()->assertSee('Gestionar ganado')->assertSee('BO-1042 · Luna')->assertSee('class="barra"', false);
-        $this->conSesion()->get('/app/ganado/'.self::FICHA)->assertOk()->assertSee('Cefalexina')->assertSee('5 ml');
+        $ruta = '/app/ganado/'.self::FICHA;
+        $this->get($ruta)->assertOk()->assertSee('Mastitis leve')->assertDontSee('Agua fresca');
+        $this->get($ruta.'?seccion=tratamientos')->assertOk()->assertSee('Cefalexina')->assertSee('5 ml');
+        $this->get($ruta.'?seccion=reproductivo')->assertOk()->assertSee('Parto registrado');
+        $this->get($ruta.'?seccion=cuidados')->assertOk()->assertSee('Agua fresca')->assertDontSee('Mastitis leve');
+        foreach (['datos', 'prevencion', 'aplicaciones'] as $seccion) {
+            $this->get($ruta.'?seccion='.$seccion)->assertOk();
+        }
     }
 
     public function test_reportes_y_perfil_con_menu_lateral_y_barra_inferior(): void
@@ -110,6 +121,67 @@ class ConsultaTest extends TestCase
     {
         Http::fake(['supabase.prueba/*' => Http::response([], 401)]);
         $this->conSesion()->get('/app')->assertRedirect('/login');
+    }
+
+    public function test_descarga_ambos_reportes_pdf_de_la_granja(): void
+    {
+        $this->simularSupabase();
+        foreach (['/app/reportes', '/app/ganado/'.self::FICHA] as $ruta) {
+            $respuesta = $this->conSesion()->get($ruta.'?formato=pdf');
+            $respuesta->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF-', $respuesta->getContent());
+        }
+    }
+
+    public function test_ficha_y_pdf_exigen_la_granja_seleccionada_para_cada_rol(): void
+    {
+        $otra = '44444444-4444-4444-4444-444444444444';
+        $rol = 'dueno';
+        Http::fake(function ($peticion) use (&$rol, $otra) {
+            $tabla = basename(parse_url($peticion->url(), PHP_URL_PATH));
+            $granjas = [
+                ['id' => self::GRANJA, 'nombre' => 'A', 'confirmada' => true],
+                ['id' => $otra, 'nombre' => 'B', 'confirmada' => true],
+            ];
+            $datos = match ($tabla) {
+                'cuentas' => [['activa' => true, 'administrador_tecnico' => $rol === 'administrador']],
+                'vinculaciones' => array_map(fn ($g) => ['rol' => $rol, 'granjas' => $g], $granjas),
+                'granjas' => $granjas,
+                'fichas_bovinas' => [],
+            };
+            if ($tabla === 'fichas_bovinas') {
+                $this->assertSame('eq.'.$otra, $peticion['granja_id']);
+            }
+            return Http::response($datos);
+        });
+        foreach (['dueno', 'veterinario', 'trabajador', 'administrador'] as $rol) {
+            foreach (['', '?formato=pdf'] as $formato) {
+                $this->conSesion()->withSession(['granja' => $otra])
+                    ->get('/app/ganado/'.self::FICHA.$formato)->assertNotFound();
+            }
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('rolesDeReporte')]
+    public function test_reportes_segun_rol(string $rol, bool $granja, bool $animal): void
+    {
+        $this->simularSupabase($rol);
+        $this->conSesion();
+        $pagina = $this->get('/app/reportes')->assertStatus($animal ? 200 : 403);
+        if ($animal) {
+            $pagina->assertSee('Elegir animal');
+            $granja ? $pagina->assertSee('Reporte por granja') : $pagina->assertDontSee('Aplicaciones por semana')->assertDontSee('Reporte por granja');
+        }
+        $this->get('/app/reportes?formato=pdf')->assertStatus($granja ? 200 : 403);
+        $ficha = '/app/ganado/'.self::FICHA;
+        $vista = $this->get($ficha)->assertOk();
+        $animal ? $vista->assertSee('Descargar historial') : $vista->assertDontSee('Descargar historial')->assertDontSee('Generar reportes');
+        $this->get($ficha.'?formato=pdf')->assertStatus($animal ? 200 : 403);
+    }
+
+    public static function rolesDeReporte(): array
+    {
+        return [['dueno', true, true], ['administrador', true, true], ['veterinario', false, true], ['trabajador', false, false]];
     }
 
     public function test_total_de_dosis(): void

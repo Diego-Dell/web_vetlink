@@ -1,20 +1,23 @@
-@extends('layouts.app')
+@extends($pdf ? 'layouts.pdf' : 'layouts.app')
 @section('titulo', 'Generar reportes')
 @section('subtitulo', 'Resumen sanitario de '.$granja['nombre'].' desde el '.\Illuminate\Support\Carbon::parse($desde)->format('d/m/Y'))
 @section('contenido')
-    {{-- 1. Período por GET; el PDF sale de la impresión del navegador (Guardar como PDF). --}}
-    <div class="filtros no-imprimir">
+    @unless ($pdf)
+    <div class="columnas mitad"><section class="tarjeta columna"><h2>Reporte por granja</h2>
         <div class="pildoras">
             @foreach (['semana' => 'Semana', 'mes' => 'Mes', 'trimestre' => 'Trimestre'] as $clave => $texto)
                 <a class="pildora {{ $periodo === $clave ? 'activa' : '' }}" href="{{ route('reportes', ['periodo' => $clave]) }}">{{ $texto }}</a>
             @endforeach
         </div>
-        <button class="boton angosto-pc solo-pc" onclick="window.print()"><x-icono nombre="reportes" tam="18" />Descargar PDF</button>
+        <a class="boton" href="{{ route('reportes', ['periodo' => $periodo, 'formato' => 'pdf']) }}">Descargar resumen de la granja en PDF</a>
+    </section>
+    @include('partials.reporte-animal')
     </div>
     <div class="suave chico solo-movil">Resumen sanitario de {{ $granja['nombre'] }} desde el {{ \Illuminate\Support\Carbon::parse($desde)->format('d/m/Y') }}</div>
+    @endunless
     <div class="cifras">
         @include('partials.kpi', ['icono' => 'medicamento', 'nombre' => 'Tratamientos', 'valor' => $tratamientos->count()])
-        @include('partials.kpi', ['icono' => 'check', 'nombre' => 'Aplicaciones', 'valor' => $aplicadas.($indicadas ? '/'.$indicadas : '')])
+        @include('partials.kpi', ['icono' => 'check', 'nombre' => 'Aplicaciones', 'valor' => $aplicadas])
         @include('partials.kpi', ['icono' => 'vacuna', 'nombre' => 'Prevenciones', 'valor' => $prevenciones->count()])
         @include('partials.kpi', ['icono' => 'calendario', 'nombre' => 'Realizadas', 'valor' => $prevenciones->where('estado', 'realizada')->count()])
     </div>
@@ -51,5 +54,5 @@
             @endforelse
         </section>
     </div>
-    <button class="boton no-imprimir solo-movil" onclick="window.print()"><x-icono nombre="reportes" tam="18" />Descargar PDF</button>
+
 @endsection

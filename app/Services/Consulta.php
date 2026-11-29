@@ -25,13 +25,20 @@ class Consulta
     {
         $pedido = request()->attributes;
         if (! $pedido->has('vetlink.granjas')) {
+            $cuenta = $this->leer('cuentas', [
+                'select' => 'administrador_tecnico,activa',
+                'id' => 'eq.'.session('vetlink.cuenta'),
+            ])->first();
+            if (! ($cuenta['activa'] ?? false)) {
+                return collect();
+            }
             $granjas = $this->leer('vinculaciones', [
                 'select' => 'rol,granjas(id,nombre,confirmada)',
                 'cuenta_id' => 'eq.'.session('vetlink.cuenta'),
                 'activa' => 'eq.true',
             ])->filter(fn ($v) => $v['granjas']['confirmada'] ?? false)
                 ->map(fn ($v) => $v['granjas'] + ['rol' => $v['rol'] === 'dueno' ? 'dueño' : $v['rol']]);
-            if ($granjas->isEmpty()) {
+            if ($cuenta['administrador_tecnico'] ?? false) {
                 $granjas = $this->leer('granjas', ['select' => 'id,nombre,confirmada', 'confirmada' => 'eq.true'])
                     ->map(fn ($g) => $g + ['rol' => 'administrador']);
             }
@@ -55,7 +62,12 @@ class Consulta
 
     public function ficha(string $id): ?array
     {
-        return $this->leer('fichas_bovinas', ['id' => 'eq.'.$id])->first();
+        $granja = $this->granjaActual();
+        if (! $granja) {
+            return null;
+        }
+        return $this->leer('fichas_bovinas', ['id' => 'eq.'.$id, 'granja_id' => 'eq.'.$granja['id']])
+            ->first(fn ($ficha) => $ficha['id'] === $id && $ficha['granja_id'] === $granja['id']);
     }
 
     // 3. Tratamientos con su avance: aplicaciones vigentes sobre el total de dosis.
@@ -69,7 +81,7 @@ class Consulta
         if ($soloVigentes) {
             $filtros['fecha_fin'] = 'is.null';
         }
-        $tratamientos = $this->leer('tratamientos', $filtros);
+        $tratamientos = $this->leer('tratamientos', $filtros + ['select' => '*,veterinario:cuentas!prescrito_por(nombre)']);
         if ($tratamientos->isEmpty()) {
             return $tratamientos;
         }
@@ -116,6 +128,31 @@ class Consulta
     public function atenciones(string $fichaId): Collection
     {
         return $this->leer('atenciones_clinicas', ['ficha_id' => 'eq.'.$fichaId, 'anulado' => 'eq.false', 'order' => 'fecha.desc']);
+    }
+
+    public function reproduccion(string $fichaId): Collection
+    {
+        $etiquetas = [
+            'noapta' => 'Todavía no apta', 'apta' => 'Apta', 'enobservacion' => 'En observación',
+            'pendiente' => 'Sin evaluar', 'noevaluada' => 'No determinada',
+            'vacia' => 'No gestante', 'prenada' => 'Confirmada',
+        ];
+
+        return $this->leer('eventos_reproductivos', ['ficha_id' => 'eq.'.$fichaId, 'anulado' => 'eq.false', 'order' => 'fecha.desc,id.desc'])
+            ->map(function ($evento) use ($etiquetas) {
+                foreach (['aptitud', 'prenez'] as $campo) {
+                    if (isset($evento[$campo])) {
+                        $clave = strtolower(str_replace('_', '', $evento[$campo]));
+                        $evento[$campo] = $etiquetas[$clave] ?? $evento[$campo];
+                    }
+                }
+                return $evento;
+            });
+    }
+
+    public function observaciones(string $fichaId): Collection
+    {
+        return $this->leer('observaciones_cuidados', ['ficha_id' => 'eq.'.$fichaId, 'anulado' => 'eq.false', 'order' => 'fecha_hora.desc']);
     }
 
     public function aplicaciones(string $fichaId): Collection

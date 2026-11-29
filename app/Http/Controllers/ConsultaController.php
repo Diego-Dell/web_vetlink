@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Consulta;
+use App\Support\Reportes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -38,7 +39,7 @@ class ConsultaController extends Controller
             'pendientesPrevencion' => $prevenciones->count(),
             'tratamientos' => $tratamientos,
             'faltantes' => $tratamientos->sum(fn ($t) => $t['avance']['faltan'] ?? 0),
-            'prevenciones' => $prevenciones->take(6),
+            'prevenciones' => $prevenciones,
             'nombres' => $fichas->keyBy('id'),
         ]);
     }
@@ -64,20 +65,42 @@ class ConsultaController extends Controller
         return view('consulta.ganado', compact('granja', 'fichas', 'tratamientos', 'buscar', 'estado'));
     }
 
-    public function ficha(string $id)
+    public function ficha(Request $request, string $id)
     {
         $ficha = $this->consulta->ficha($id);
         abort_if(! $ficha, 404, 'La ficha no existe o no pertenece a tus granjas.');
+        $granja = $this->consulta->granjaActual();
+        abort_if($request->query('formato') === 'pdf' && ! Reportes::deAnimal($granja), 403);
         $una = collect([$ficha]);
+        $seccionesFicha = [
+            'clinico' => 'Historial clínico',
+            'reproductivo' => 'Historial reproductivo',
+            'cuidados' => 'Observaciones y cuidados',
+            'prevencion' => 'Prevención',
+            'tratamientos' => 'Tratamientos',
+            'aplicaciones' => 'Aplicaciones',
+            'datos' => 'Datos de la ficha',
+        ];
+        $seleccion = $request->query('seccion', 'clinico');
+        abort_unless(is_string($seleccion) && isset($seccionesFicha[$seleccion]), 404);
+        $completo = $request->query('formato') === 'pdf';
+        $datos = compact('ficha', 'seleccion', 'seccionesFicha');
+        $datos['granja'] = $granja;
+        $consultas = [
+            'tratamientos' => fn () => $this->consulta->tratamientos($una, false),
+            'clinico' => fn () => $this->consulta->atenciones($id),
+            'reproductivo' => fn () => $this->consulta->reproduccion($id),
+            'cuidados' => fn () => $this->consulta->observaciones($id),
+            'aplicaciones' => fn () => $this->consulta->aplicaciones($id),
+            'prevencion' => fn () => $this->consulta->prevenciones($una),
+        ];
+        foreach ($consultas as $clave => $consultar) {
+            if ($completo || $seleccion === $clave || ($seleccion === 'datos' && $clave === 'reproductivo')) {
+                $datos['registros'][$clave] = $consultar();
+            }
+        }
 
-        return view('consulta.ficha', [
-            'granja' => $this->consulta->granjaActual(),
-            'ficha' => $ficha,
-            'tratamientos' => $this->consulta->tratamientos($una, false),
-            'atenciones' => $this->consulta->atenciones($id),
-            'aplicaciones' => $this->consulta->aplicaciones($id),
-            'prevenciones' => $this->consulta->prevenciones($una),
-        ]);
+        return $this->mostrarReporte($request, 'consulta.ficha', 'historial-'.$id, $datos);
     }
 
     public function reportes(Request $request)
@@ -86,31 +109,57 @@ class ConsultaController extends Controller
         if (! $granja) {
             return view('consulta.sin-granja');
         }
+        abort_unless(Reportes::deAnimal($granja), 403);
+        if (! Reportes::deGranja($granja)) {
+            abort_if($request->query('formato') === 'pdf', 403);
+            return view('consulta.reporte-animal', compact('granja'));
+        }
+
         $periodo = $request->validate(['periodo' => ['nullable', 'in:semana,mes,trimestre']])['periodo'] ?? 'mes';
-        $desde = now()->subDays(['semana' => 7, 'mes' => 30, 'trimestre' => 90][$periodo])->toDateString();
+        $hoy = now('America/La_Paz')->startOfDay();
+        $desde = $hoy->copy()->addDay()->subDays(['semana' => 7, 'mes' => 30, 'trimestre' => 90][$periodo])->toDateString();
         $fichas = $this->consulta->fichas($granja['id']);
-        $tratamientos = $this->consulta->tratamientos($fichas, false)->filter(fn ($t) => $t['inicio'] >= $desde)->values();
+        $tratamientos = $this->consulta->tratamientos($fichas, false)->filter(fn ($t) => $t['inicio'] >= $desde && substr($t['inicio'], 0, 10) <= $hoy->toDateString())->values();
         // Aplicaciones agrupadas por semana (lunes) para el gráfico.
         $semanas = [];
-        for ($s = now()->subDays(['semana' => 7, 'mes' => 30, 'trimestre' => 90][$periodo])->startOfWeek(); $s <= now(); $s = $s->copy()->addWeek()) {
+        for ($s = Carbon::parse($desde, 'America/La_Paz')->startOfWeek(); $s <= $hoy; $s = $s->copy()->addWeek()) {
             $semanas[$s->toDateString()] = 0;
         }
-        foreach ($this->consulta->aplicacionesDesde($fichas, $desde) as $a) {
-            $lunes = Carbon::parse($a['fecha_hora_real'])->startOfWeek()->toDateString();
+        foreach ($this->consulta->aplicacionesDesde($fichas, Carbon::parse($desde, 'America/La_Paz')->toIso8601String()) as $a) {
+            $lunes = Carbon::parse($a['fecha_hora_real'])->timezone('America/La_Paz')->startOfWeek()->toDateString();
             if (isset($semanas[$lunes])) {
                 $semanas[$lunes]++;
             }
         }
 
-        return view('consulta.reportes', [
+        return $this->mostrarReporte($request, 'consulta.reportes', 'resumen-'.$periodo, [
             'granja' => $granja,
             'periodo' => $periodo,
             'desde' => $desde,
             'semanas' => collect($semanas),
             'tratamientos' => $tratamientos,
-            'aplicadas' => $tratamientos->sum(fn ($t) => $t['avance']['aplicadas']),
-            'indicadas' => $tratamientos->sum(fn ($t) => $t['avance']['total'] ?? 0),
-            'prevenciones' => $this->consulta->prevenciones($fichas)->filter(fn ($p) => $p['fecha_programada'] >= $desde)->values(),
+            'aplicadas' => array_sum($semanas),
+            'prevenciones' => $this->consulta->prevenciones($fichas)->filter(fn ($p) => $p['fecha_programada'] >= $desde && $p['fecha_programada'] <= $hoy->toDateString())->values(),
+        ]);
+    }
+
+    private function mostrarReporte(Request $request, string $vista, string $archivo, array $datos)
+    {
+        $exportar = $request->query('formato') === 'pdf';
+        $html = view($vista, $datos + ['pdf' => $exportar]);
+        if (! $exportar) {
+            return $html;
+        }
+
+        $documento = new \Dompdf\Dompdf();
+        $documento->setPaper('A4');
+        $documento->loadHtml($html->render(), 'UTF-8');
+        $documento->render();
+
+        return response($documento->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$archivo.'.pdf"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

@@ -24,7 +24,7 @@
         <section class="columna">
             <div class="grupo">Gestión de cuidados diarios</div>
             @forelse ($prevenciones as $p)
-                @php($vencida = $p['fecha_programada'] < now()->toDateString())
+                @php($vencida = $p['fecha_programada'] < now('America/La_Paz')->toDateString())
                 <div class="tarjeta fila">
                     <span class="burbuja"><x-icono nombre="{{ $p['tipo'] === 'control' ? 'calendario' : 'vacuna' }}" /></span>
                     <div class="textos"><strong>{{ $p['nombre'] }}</strong><span class="suave chico">{{ $nombres[$p['ficha_id']]['identificacion'] ?? '' }} · {{ \Illuminate\Support\Carbon::parse($p['fecha_programada'])->format('d/m/Y') }}</span></div>

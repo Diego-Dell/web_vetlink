@@ -1,6 +1,7 @@
 @extends('layouts.base')
 @section('cuerpo')
 @php($secciones = [['inicio', 'Inicio', 'Inicio', 'inicio'], ['ganado', 'Ganado', 'Gestionar ganado', 'ganado'], ['reportes', 'Reportes', 'Generar reportes', 'reportes'], ['perfil', 'Perfil', 'Perfil', 'perfil']])
+@php($secciones = array_filter($secciones, fn ($item) => $item[0] !== 'reportes' || \App\Support\Reportes::deAnimal($granja ?? null)))
 @php($activa = fn ($ruta) => request()->routeIs($ruta, $ruta === 'ganado' ? 'ficha' : $ruta))
 @php($misGranjas = isset($granja) ? app(\App\Services\Consulta::class)->granjas() : collect())
 <div class="app">
@@ -48,7 +49,7 @@
     </div>
 
     {{-- 3. Celular: barra inferior con las mismas secciones. --}}
-    <nav class="barra">
+    <nav style="grid-template-columns: repeat({{ count($secciones) }}, 1fr)" class="barra">
         @foreach ($secciones as [$ruta, $corto, $largo, $icono])
             <a href="{{ route($ruta) }}" class="{{ $activa($ruta) ? 'activa' : '' }}"><span class="pastilla"><x-icono :nombre="$icono" /></span>{{ $corto }}</a>
         @endforeach
