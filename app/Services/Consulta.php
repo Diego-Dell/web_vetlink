@@ -95,7 +95,7 @@ class Consulta
         return $tratamientos->map(function ($t) use ($aplicadas, $nombres) {
             $ficha = $nombres[$t['ficha_id']] ?? [];
             $t['animal'] = trim(($ficha['identificacion'] ?? '').' · '.($ficha['nombre'] ?? ''), ' ·');
-            $t['avance'] = Dosis::avance($aplicadas[$t['id']] ?? 0, Dosis::total($t['frecuencia'], $t['duracion']));
+            $t['avance'] = Dosis::avance($aplicadas[$t['id']] ?? 0, Dosis::total($t['frecuencia'], $t['duracion'], $t['inicio'] ?? null));
 
             return $t;
         })->values();

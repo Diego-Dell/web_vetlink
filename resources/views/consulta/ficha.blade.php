@@ -135,7 +135,7 @@
                 @forelse ($registros['prevencion'] as $p)
                     <div class="tarjeta fila">
                         <span class="burbuja"><x-icono nombre="{{ $p['tipo'] === 'control' ? 'calendario' : 'vacuna' }}" /></span>
-                        <div class="textos"><strong>{{ $p['nombre'] }}</strong><span class="suave chico">{{ \Illuminate\Support\Carbon::parse($p['fecha_programada'])->format('d/m/Y') }}{{ ! empty($p['dosis']) ? ' · '.\App\Support\Dosis::numero($p['dosis']).' '.$p['unidad'] : '' }}</span></div>
+                        <div class="textos"><strong>{{ $p['nombre'] }}</strong><span class="suave chico">{{ \Illuminate\Support\Carbon::parse($p['fecha_programada'])->format('d/m/Y') }}{{ ! empty($p['dosis']) ? ' · '.\App\Support\Dosis::numero($p['dosis']).' '.$p['unidad'] : '' }}</span>@if (! empty($p['resultado']))<span class="chico" style="white-space:pre-line">Resultado: {{ $p['resultado'] }}</span>@endif</div>
                         <span class="chip {{ $p['estado'] === 'pendiente' ? 'adv' : ($p['estado'] === 'cancelada' ? 'neutro' : '') }}">{{ $p['estado'] === 'pendiente' && $p['fecha_programada'] < now('America/La_Paz')->toDateString() ? 'Vencida' : ucfirst($p['estado']) }}</span>
                     </div>
                 @empty

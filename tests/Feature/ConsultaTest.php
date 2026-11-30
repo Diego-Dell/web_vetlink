@@ -36,7 +36,7 @@ class ConsultaTest extends TestCase
             'supabase.prueba/rest/v1/aplicaciones*' => Http::response([['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento'], ['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento']]),
             'supabase.prueba/rest/v1/eventos_reproductivos*' => Http::response([['tipo' => 'parto', 'fecha' => '2026-11-22', 'detalle' => 'Parto registrado']]),
             'supabase.prueba/rest/v1/observaciones_cuidados*' => Http::response([['fecha_hora' => '2026-11-22T12:00:00Z', 'observado' => 'Come bien', 'cuidado_realizado' => 'Agua fresca']]),
-            'supabase.prueba/rest/v1/prevenciones*' => Http::response([]),
+            'supabase.prueba/rest/v1/prevenciones*' => Http::response([['id' => 'p1', 'ficha_id' => self::FICHA, 'tipo' => 'control', 'nombre' => 'Control de preñez', 'fecha_programada' => '2026-11-20', 'estado' => 'realizada', 'dosis' => null, 'unidad' => null, 'resultado' => 'Preñada 60 días']]),
             'supabase.prueba/rest/v1/atenciones_clinicas*' => Http::response([['fecha' => '2026-11-22T10:00:00Z', 'tipo' => 'diagnostico', 'detalle' => 'Mastitis leve']]),
         ]);
         Http::preventStrayRequests();
@@ -81,6 +81,7 @@ class ConsultaTest extends TestCase
         $this->get($ruta.'?seccion=tratamientos')->assertOk()->assertSee('Cefalexina')->assertSee('5 ml');
         $this->get($ruta.'?seccion=reproductivo')->assertOk()->assertSee('Parto registrado');
         $this->get($ruta.'?seccion=cuidados')->assertOk()->assertSee('Agua fresca')->assertDontSee('Mastitis leve');
+        $this->get($ruta.'?seccion=prevencion')->assertOk()->assertSee('Resultado: Preñada 60 días');
         foreach (['datos', 'prevencion', 'aplicaciones'] as $seccion) {
             $this->get($ruta.'?seccion='.$seccion)->assertOk();
         }
@@ -190,6 +191,12 @@ class ConsultaTest extends TestCase
         $this->assertSame(3, Dosis::total('48 h', '6 días'));
         $this->assertSame(1, Dosis::total('única', null));
         $this->assertNull(Dosis::total('según evolución', '5 días'));
+        $this->assertSame(6, Dosis::total('1 mes', '6 meses', '2026-01-15'));
+        $this->assertSame(2, Dosis::total('2 meses', '3 meses', '2026-01-15'));
+        $this->assertSame(1, Dosis::total('1 mes', '30 días', '2026-01-15'));
+        $this->assertSame(90, Dosis::total('24 h', '3 meses', '2026-01-15'));
+        $this->assertSame(14, Dosis::total('2 días', '1 mes', '2026-02-01'));
+        $this->assertNull(Dosis::total('1 mes', '6 meses'));
         $this->assertSame('2,5', Dosis::numero(2.5));
         $this->assertSame('5', Dosis::numero('5.000'));
     }

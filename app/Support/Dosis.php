@@ -2,22 +2,56 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Carbon;
+
 // 1. Avance de un tratamiento: dosis aplicadas, total y faltantes.
 class Dosis
 {
-    // 2. Total a partir de "Cada" y "Duración" (por ejemplo "24 h" y "5 días"). Null si no se puede calcular.
-    public static function total(?string $frecuencia, ?string $duracion): ?int
+    // 2. Total a partir de "Cada" y "Duración" (horas, días o meses, igual que la app y la API). Null si no se puede calcular.
+    public static function total(?string $frecuencia, ?string $duracion, ?string $inicio = null): ?int
     {
-        $cada = self::horas($frecuencia);
-        $dura = self::horas($duracion, 24);
         if ($frecuencia !== null && preg_match('/única|unica/i', $frecuencia)) {
             return 1;
         }
+        $desde = $inicio ? Carbon::parse($inicio)->startOfDay() : null;
+        $dura = self::horas($duracion, 24);
+        if (self::esMeses($duracion)) {
+            $meses = self::cantidad($duracion);
+            if (! $desde || ! $meses) {
+                return null;
+            }
+            $dura = $desde->diffInDays($desde->copy()->addMonthsNoOverflow($meses)) * 24;
+        }
+        if (self::esMeses($frecuencia)) {
+            $paso = self::cantidad($frecuencia);
+            $dias = $dura ? (int) floor($dura / 24) : 0;
+            if (! $desde || ! $paso || $dias < 1) {
+                return null;
+            }
+            $fin = $desde->copy()->addDays($dias);
+            $total = 1;
+            while ($desde->copy()->addMonthsNoOverflow($paso * $total)->lt($fin)) {
+                $total++;
+            }
+
+            return $total;
+        }
+        $cada = self::horas($frecuencia);
         if (! $cada || ! $dura) {
             return null;
         }
 
         return max(1, (int) ceil($dura / $cada));
+    }
+
+    private static function esMeses(?string $texto): bool
+    {
+        return $texto !== null && str_contains(mb_strtolower($texto), 'mes');
+    }
+
+    private static function cantidad(?string $texto): ?int
+    {
+        return preg_match('/^\s*([1-9]\d{0,2})\s*mes(es)?\s*$/iu', $texto ?? '', $m) ? (int) $m[1] : null;
     }
 
     // 3. Dosis sin ceros de más: 5 → "5", 2.5 → "2,5".
