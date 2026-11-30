@@ -10,16 +10,18 @@
             @endforeach
         </div>
         <a class="boton" href="{{ route('reportes', ['periodo' => $periodo, 'formato' => 'pdf']) }}">Descargar resumen de la granja en PDF</a>
+        <a class="boton secundario" href="{{ route('reportes', ['periodo' => $periodo, 'formato' => 'excel']) }}">Descargar en Excel</a>
     </section>
     @include('partials.reporte-animal')
     </div>
     <div class="suave chico solo-movil">Resumen sanitario de {{ $granja['nombre'] }} desde el {{ \Illuminate\Support\Carbon::parse($desde)->format('d/m/Y') }}</div>
     @endunless
     <div class="cifras">
-        @include('partials.kpi', ['icono' => 'medicamento', 'nombre' => 'Tratamientos', 'valor' => $tratamientos->count()])
-        @include('partials.kpi', ['icono' => 'check', 'nombre' => 'Aplicaciones', 'valor' => $aplicadas])
-        @include('partials.kpi', ['icono' => 'vacuna', 'nombre' => 'Prevenciones', 'valor' => $prevenciones->count()])
-        @include('partials.kpi', ['icono' => 'calendario', 'nombre' => 'Realizadas', 'valor' => $prevenciones->where('estado', 'realizada')->count()])
+        @php($comparar = fn ($actual, $previo) => $actual === $previo ? 'Igual que el período anterior' : sprintf('%+d que el período anterior', $actual - $previo))
+        @include('partials.kpi', ['icono' => 'medicamento', 'nombre' => 'Tratamientos', 'valor' => $tratamientos->count(), 'detalle' => $pdf ? null : $comparar($tratamientos->count(), $anterior['tratamientos'])])
+        @include('partials.kpi', ['icono' => 'check', 'nombre' => 'Aplicaciones', 'valor' => $aplicadas, 'detalle' => $pdf ? null : $comparar($aplicadas, $anterior['aplicaciones'])])
+        @include('partials.kpi', ['icono' => 'vacuna', 'nombre' => 'Prevenciones', 'valor' => $prevenciones->count(), 'detalle' => $pdf ? null : $comparar($prevenciones->count(), $anterior['prevenciones'])])
+        @include('partials.kpi', ['icono' => 'calendario', 'nombre' => 'Realizadas', 'valor' => $prevenciones->where('estado', 'realizada')->count(), 'detalle' => $pdf ? null : $comparar($prevenciones->where('estado', 'realizada')->count(), $anterior['realizadas'])])
     </div>
 
     <div class="columnas mitad">

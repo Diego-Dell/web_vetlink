@@ -117,19 +117,50 @@ class ConsultaController extends Controller
 
         $periodo = $request->validate(['periodo' => ['nullable', 'in:semana,mes,trimestre']])['periodo'] ?? 'mes';
         $hoy = now('America/La_Paz')->startOfDay();
-        $desde = $hoy->copy()->addDay()->subDays(['semana' => 7, 'mes' => 30, 'trimestre' => 90][$periodo])->toDateString();
+        $dias = ['semana' => 7, 'mes' => 30, 'trimestre' => 90][$periodo];
+        $desde = $hoy->copy()->addDay()->subDays($dias)->toDateString();
+        // 1. El período anterior, de la misma cantidad de días, para comparar.
+        $desdeAnterior = Carbon::parse($desde)->subDays($dias)->toDateString();
+        $entre = fn (string $fecha, string $inicio, string $fin) => substr($fecha, 0, 10) >= $inicio && substr($fecha, 0, 10) < $fin;
         $fichas = $this->consulta->fichas($granja['id']);
-        $tratamientos = $this->consulta->tratamientos($fichas, false)->filter(fn ($t) => $t['inicio'] >= $desde && substr($t['inicio'], 0, 10) <= $hoy->toDateString())->values();
+        $todos = $this->consulta->tratamientos($fichas, false);
+        $tratamientos = $todos->filter(fn ($t) => $t['inicio'] >= $desde && substr($t['inicio'], 0, 10) <= $hoy->toDateString())->values();
+        $todasPrevenciones = $this->consulta->prevenciones($fichas);
         // Aplicaciones agrupadas por semana (lunes) para el gráfico.
         $semanas = [];
         for ($s = Carbon::parse($desde, 'America/La_Paz')->startOfWeek(); $s <= $hoy; $s = $s->copy()->addWeek()) {
             $semanas[$s->toDateString()] = 0;
         }
-        foreach ($this->consulta->aplicacionesDesde($fichas, Carbon::parse($desde, 'America/La_Paz')->toIso8601String()) as $a) {
-            $lunes = Carbon::parse($a['fecha_hora_real'])->timezone('America/La_Paz')->startOfWeek()->toDateString();
+        $aplicadasAntes = 0;
+        foreach ($this->consulta->aplicacionesDesde($fichas, Carbon::parse($desdeAnterior, 'America/La_Paz')->toIso8601String()) as $a) {
+            $local = Carbon::parse($a['fecha_hora_real'])->timezone('America/La_Paz');
+            if ($local->toDateString() < $desde) {
+                $aplicadasAntes++;
+
+                continue;
+            }
+            $lunes = $local->startOfWeek()->toDateString();
             if (isset($semanas[$lunes])) {
                 $semanas[$lunes]++;
             }
+        }
+        $prevenciones = $todasPrevenciones->filter(fn ($p) => $p['fecha_programada'] >= $desde && $p['fecha_programada'] <= $hoy->toDateString())->values();
+        $prevencionesAntes = $todasPrevenciones->filter(fn ($p) => $entre($p['fecha_programada'], $desdeAnterior, $desde));
+        $anterior = [
+            'tratamientos' => $todos->filter(fn ($t) => $entre($t['inicio'], $desdeAnterior, $desde))->count(),
+            'aplicaciones' => $aplicadasAntes,
+            'prevenciones' => $prevencionesAntes->count(),
+            'realizadas' => $prevencionesAntes->where('estado', 'realizada')->count(),
+        ];
+        $actual = [
+            'tratamientos' => $tratamientos->count(),
+            'aplicaciones' => array_sum($semanas),
+            'prevenciones' => $prevenciones->count(),
+            'realizadas' => $prevenciones->where('estado', 'realizada')->count(),
+        ];
+        // 2. Descarga para Excel (CSV con separador ";" y acentos en UTF-8).
+        if ($request->query('formato') === 'excel') {
+            return $this->excelReporte($granja, $periodo, $desde, $actual, $anterior, $tratamientos);
         }
 
         return $this->mostrarReporte($request, 'consulta.reportes', 'resumen-'.$periodo, [
@@ -139,7 +170,37 @@ class ConsultaController extends Controller
             'semanas' => collect($semanas),
             'tratamientos' => $tratamientos,
             'aplicadas' => array_sum($semanas),
-            'prevenciones' => $this->consulta->prevenciones($fichas)->filter(fn ($p) => $p['fecha_programada'] >= $desde && $p['fecha_programada'] <= $hoy->toDateString())->values(),
+            'prevenciones' => $prevenciones,
+            'anterior' => $anterior,
+        ]);
+    }
+
+    private function excelReporte(array $granja, string $periodo, string $desde, array $actual, array $anterior, $tratamientos)
+    {
+        $nombres = ['tratamientos' => 'Tratamientos', 'aplicaciones' => 'Aplicaciones', 'prevenciones' => 'Prevenciones', 'realizadas' => 'Prevenciones realizadas'];
+        $filas = [['Granja', $granja['nombre']], ['Desde', Carbon::parse($desde)->format('d/m/Y')], [], ['Indicador', 'Período', 'Período anterior', 'Diferencia']];
+        foreach ($nombres as $clave => $nombre) {
+            $filas[] = [$nombre, $actual[$clave], $anterior[$clave], $actual[$clave] - $anterior[$clave]];
+        }
+        $filas[] = [];
+        $filas[] = ['Animal', 'Medicamento', 'Inicio', 'Aplicaciones', 'Total de dosis', 'Estado'];
+        foreach ($tratamientos as $t) {
+            $estado = $t['fecha_fin'] ? 'Finalizado' : (($t['avance']['total'] && ! $t['avance']['faltan']) ? 'Completo' : 'En curso');
+            $filas[] = [$t['animal'], $t['medicamento'], Carbon::parse($t['inicio'])->format('d/m/Y'), $t['avance']['aplicadas'], $t['avance']['total'] ?? '', $estado];
+        }
+        $salida = fopen('php://temp', 'r+');
+        fwrite($salida, "\xEF\xBB\xBF");
+        foreach ($filas as $fila) {
+            fputcsv($salida, $fila, ';', '"', '');
+        }
+        rewind($salida);
+        $contenido = stream_get_contents($salida);
+        fclose($salida);
+
+        return response($contenido, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="resumen-'.$periodo.'.csv"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

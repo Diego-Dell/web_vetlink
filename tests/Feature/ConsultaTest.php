@@ -185,6 +185,24 @@ class ConsultaTest extends TestCase
         return [['dueno', true, true], ['administrador', true, true], ['veterinario', false, true], ['trabajador', false, false]];
     }
 
+    public function test_reportes_comparan_con_el_periodo_anterior_y_bajan_a_excel(): void
+    {
+        $this->simularSupabase();
+        $this->conSesion()->get('/app/reportes?periodo=mes')->assertOk()->assertSee('que el período anterior')->assertSee('Descargar en Excel');
+        $csv = $this->conSesion()->get('/app/reportes?periodo=mes&formato=excel');
+        $csv->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('Indicador;Período;"Período anterior";Diferencia', $csv->getContent());
+        $this->assertStringContainsString('Cefalexina', $csv->getContent());
+    }
+
+    public function test_el_total_viene_de_la_base_cuando_esta_disponible(): void
+    {
+        Http::fake(['supabase.prueba/rest/v1/tratamientos*' => Http::response([['id' => self::TRAT, 'ficha_id' => self::FICHA, 'medicamento' => 'Cefalexina', 'dosis' => 5, 'unidad' => 'ml', 'via' => 'Intramuscular', 'frecuencia' => '24 h', 'duracion' => '10 días', 'inicio' => now()->toDateString(), 'fecha_fin' => null, 'anulado' => false, 'retiro' => null, 'total_dosis' => 12]])]);
+        $this->simularSupabase();
+        $this->conSesion()->get('/app')->assertOk()->assertSee('Número de aplicaciones: 2/12');
+        Http::assertSent(fn ($p) => str_contains(urldecode($p->url()), 'total_dosis'));
+    }
+
     public function test_total_de_dosis(): void
     {
         $this->assertSame(10, Dosis::total('24 h', '10 días'));

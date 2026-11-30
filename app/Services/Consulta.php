@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\Dosis;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 
 // 1. Datos de la granja elegida leídos de Supabase; las políticas RLS deciden qué ve cada cuenta.
@@ -81,7 +82,15 @@ class Consulta
         if ($soloVigentes) {
             $filtros['fecha_fin'] = 'is.null';
         }
-        $tratamientos = $this->leer('tratamientos', $filtros + ['select' => '*,veterinario:cuentas!prescrito_por(nombre)']);
+        // 3.1. El total de dosis lo calcula la base (total_dosis); sin ese script todavía, se calcula acá.
+        try {
+            $tratamientos = $this->leer('tratamientos', $filtros + ['select' => '*,total_dosis,veterinario:cuentas!prescrito_por(nombre)']);
+        } catch (RequestException $e) {
+            if ($e->response->status() !== 400) {
+                throw $e;
+            }
+            $tratamientos = $this->leer('tratamientos', $filtros + ['select' => '*,veterinario:cuentas!prescrito_por(nombre)']);
+        }
         if ($tratamientos->isEmpty()) {
             return $tratamientos;
         }
@@ -95,7 +104,8 @@ class Consulta
         return $tratamientos->map(function ($t) use ($aplicadas, $nombres) {
             $ficha = $nombres[$t['ficha_id']] ?? [];
             $t['animal'] = trim(($ficha['identificacion'] ?? '').' · '.($ficha['nombre'] ?? ''), ' ·');
-            $t['avance'] = Dosis::avance($aplicadas[$t['id']] ?? 0, Dosis::total($t['frecuencia'], $t['duracion'], $t['inicio'] ?? null));
+            $total = array_key_exists('total_dosis', $t) ? $t['total_dosis'] : Dosis::total($t['frecuencia'], $t['duracion'], $t['inicio'] ?? null);
+            $t['avance'] = Dosis::avance($aplicadas[$t['id']] ?? 0, $total === null ? null : (int) $total);
 
             return $t;
         })->values();
