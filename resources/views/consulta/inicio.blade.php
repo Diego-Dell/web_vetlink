@@ -8,7 +8,6 @@
         @include('partials.kpi', ['icono' => 'ganado', 'nombre' => 'Animales activos', 'valor' => $activos])
         @include('partials.kpi', ['icono' => 'medicamento', 'nombre' => 'En tratamiento', 'valor' => $enTratamiento])
         @include('partials.kpi', ['icono' => 'calendario', 'nombre' => 'Dosis pendientes', 'valor' => $faltantes])
-        @include('partials.kpi', ['icono' => 'vacuna', 'nombre' => 'Prevenciones', 'valor' => $pendientesPrevencion])
     </div>
 
     {{-- 2. Seguimiento veterinario y cuidados diarios (dos columnas en PC). --}}
@@ -21,18 +20,6 @@
                 <div class="tarjeta vacio">No hay tratamientos en curso.</div>
             @endforelse
         </section>
-        <section class="columna">
-            <div class="grupo">Gestión de cuidados diarios</div>
-            @forelse ($prevenciones as $p)
-                @php($vencida = $p['fecha_programada'] < now('America/La_Paz')->toDateString())
-                <div class="tarjeta fila">
-                    <span class="burbuja"><x-icono nombre="{{ $p['tipo'] === 'control' ? 'calendario' : 'vacuna' }}" /></span>
-                    <div class="textos"><strong>{{ $p['nombre'] }}</strong><span class="suave chico">{{ $nombres[$p['ficha_id']]['identificacion'] ?? '' }} · {{ \Illuminate\Support\Carbon::parse($p['fecha_programada'])->format('d/m/Y') }}</span></div>
-                    <span class="chip {{ $vencida ? 'err' : 'adv' }}">{{ $vencida ? 'Vencida' : 'Pendiente' }}</span>
-                </div>
-            @empty
-                <div class="tarjeta vacio">Sin prevenciones pendientes.</div>
-            @endforelse
-        </section>
+
     </div>
 @endsection

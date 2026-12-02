@@ -66,6 +66,7 @@ p { margin: 0; }
 .filtros { display: grid; gap: 10px; }
 .campo { display: flex; align-items: center; gap: 10px; background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 0 14px; color: var(--texto-suave); }
 .campo input { border: 0; outline: 0; background: transparent; font: inherit; color: var(--oscuro); padding: 14px 0; flex: 1; min-width: 0; }
+.campo select { border: 0; background: transparent; font: inherit; color: var(--oscuro); padding: 14px 0; flex: 1; min-width: 0; width: 100%; }
 .pildoras { display: flex; gap: 8px; overflow-x: auto; }
 .pildora { border: 1px solid var(--borde); border-radius: 999px; padding: 8px 14px; background: var(--superficie); color: var(--oscuro); font-weight: 600; font-size: 13px; white-space: nowrap; }
 .pildora.activa { background: var(--verde); border-color: var(--verde); color: #fff; }

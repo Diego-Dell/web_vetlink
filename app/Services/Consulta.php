@@ -135,6 +135,26 @@ class Consulta
         ]);
     }
 
+    // RF-06: última valoración no nula de cada campo, siempre dentro de la granja.
+    public function valoraciones(Collection $fichas): Collection
+    {
+        if ($fichas->isEmpty()) return collect();
+        $eventos = $this->leer('eventos_reproductivos', [
+            'ficha_id' => self::en($fichas->pluck('id')), 'anulado' => 'eq.false', 'order' => 'fecha.desc,id.desc',
+        ]);
+        return $fichas->mapWithKeys(function ($ficha) use ($eventos) {
+            $historial = $eventos->where('ficha_id', $ficha['id']);
+            $aptitud = $historial->first(fn ($e) => isset($e['aptitud']));
+            $prenez = $historial->first(fn ($e) => isset($e['prenez']));
+            return [$ficha['id'] => [
+                'aptitud' => $aptitud['aptitud'] ?? 'sin_evaluar',
+                'prenez' => $prenez['prenez'] ?? 'no_evaluada',
+                'fecha_aptitud' => $aptitud['fecha'] ?? null,
+                'fecha_prenez' => $prenez['fecha'] ?? null,
+            ]];
+        });
+    }
+
     public function atenciones(string $fichaId): Collection
     {
         return $this->leer('atenciones_clinicas', ['ficha_id' => 'eq.'.$fichaId, 'anulado' => 'eq.false', 'order' => 'fecha.desc']);

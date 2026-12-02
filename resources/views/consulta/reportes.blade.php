@@ -17,6 +17,8 @@
     <div class="suave chico solo-movil">Resumen sanitario de {{ $granja['nombre'] }} desde el {{ \Illuminate\Support\Carbon::parse($desde)->format('d/m/Y') }}</div>
     @endunless
     <div class="cifras">
+        @include('partials.kpi', ['icono' => 'ganado', 'nombre' => 'Animales registrados', 'valor' => $totalAnimales])
+        @include('partials.kpi', ['icono' => 'clinica', 'nombre' => 'Atenciones registradas', 'valor' => $totalAtenciones])
         @php($comparar = fn ($actual, $previo) => $actual === $previo ? 'Igual que el período anterior' : sprintf('%+d que el período anterior', $actual - $previo))
         @include('partials.kpi', ['icono' => 'medicamento', 'nombre' => 'Tratamientos', 'valor' => $tratamientos->count(), 'detalle' => $pdf ? null : $comparar($tratamientos->count(), $anterior['tratamientos'])])
         @include('partials.kpi', ['icono' => 'check', 'nombre' => 'Aplicaciones', 'valor' => $aplicadas, 'detalle' => $pdf ? null : $comparar($aplicadas, $anterior['aplicaciones'])])

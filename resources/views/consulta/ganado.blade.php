@@ -8,9 +8,18 @@
         <label class="campo"><x-icono nombre="buscar" tam="18" /><input name="buscar" value="{{ $buscar }}" maxlength="60" placeholder="Buscar por identificación o nombre"></label>
         <div class="pildoras">
             @foreach (['activos' => 'Activos', 'baja' => 'De baja', 'todos' => 'Todos'] as $clave => $texto)
-                <a class="pildora {{ $estado === $clave ? 'activa' : '' }}" href="{{ route('ganado', ['estado' => $clave, 'buscar' => $buscar ?: null]) }}">{{ $texto }}</a>
+                <a class="pildora {{ $estado === $clave ? 'activa' : '' }}" href="{{ route('ganado', ['estado' => $clave, 'buscar' => $buscar ?: null, 'etapa' => $etapa ?: null, 'aptitud' => $aptitud ?: null, 'prenez' => $prenez ?: null]) }}">{{ $texto }}</a>
             @endforeach
         </div>
+        @foreach (['etapa' => ['Etapa', ['ternera'=>'Ternera','vaquilla'=>'Vaquilla','vaca'=>'Vaca']], 'aptitud' => ['Aptitud', ['sin_evaluar'=>'Sin evaluar','no_apta'=>'Todavía no apta','apta'=>'Apta','en_observacion'=>'En observación']], 'prenez' => ['Preñez', ['no_evaluada'=>'No determinada','vacia'=>'No gestante','prenada'=>'Confirmada']]] as $campo => [$etiqueta, $opciones])
+            <label class="campo">{{ $etiqueta }}
+                <select name="{{ $campo }}"><option value="">Todas</option>
+                    @foreach ($opciones as $valor => $texto)<option value="{{ $valor }}" @selected($$campo === $valor)>{{ $texto }}</option>@endforeach
+                </select>
+            </label>
+        @endforeach
+        <button class="boton" type="submit">Aplicar filtros</button>
+        <a href="{{ route('ganado') }}">Limpiar</a>
     </form>
     <div class="suave chico solo-movil">{{ $fichas->count() }} {{ $fichas->count() === 1 ? 'animal' : 'animales' }} · {{ $tratamientos->count() }} en tratamiento</div>
 

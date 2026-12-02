@@ -30,16 +30,13 @@ class ConsultaController extends Controller
         $fichas = $this->consulta->fichas($granja['id']);
         $activas = $fichas->whereNull('fecha_baja')->values();
         $tratamientos = $this->consulta->tratamientos($activas);
-        $prevenciones = $this->consulta->prevenciones($activas)->where('estado', 'pendiente');
 
         return view('consulta.inicio', [
             'granja' => $granja,
             'activos' => $activas->count(),
             'enTratamiento' => $tratamientos->pluck('ficha_id')->unique()->count(),
-            'pendientesPrevencion' => $prevenciones->count(),
             'tratamientos' => $tratamientos,
             'faltantes' => $tratamientos->sum(fn ($t) => $t['avance']['faltan'] ?? 0),
-            'prevenciones' => $prevenciones,
             'nombres' => $fichas->keyBy('id'),
         ]);
     }
@@ -53,16 +50,27 @@ class ConsultaController extends Controller
         $filtros = $request->validate([
             'buscar' => ['nullable', 'string', 'max:60'],
             'estado' => ['nullable', 'in:activos,baja,todos'],
+            'etapa' => ['nullable', 'in:ternera,vaquilla,vaca'],
+            'aptitud' => ['nullable', 'in:sin_evaluar,no_apta,apta,en_observacion'],
+            'prenez' => ['nullable', 'in:no_evaluada,vacia,prenada'],
         ]);
         $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
         $estado = $filtros['estado'] ?? 'activos';
-        $fichas = $this->consulta->fichas($granja['id'])
+        $etapa = $filtros['etapa'] ?? '';
+        $aptitud = $filtros['aptitud'] ?? '';
+        $prenez = $filtros['prenez'] ?? '';
+        $todas = $this->consulta->fichas($granja['id']);
+        $valoraciones = $this->consulta->valoraciones($todas);
+        $fichas = $todas
+            ->filter(fn ($f) => $etapa === '' || $f['etapa'] === $etapa)
+            ->filter(fn ($f) => $aptitud === '' || $valoraciones[$f['id']]['aptitud'] === $aptitud)
+            ->filter(fn ($f) => $prenez === '' || $valoraciones[$f['id']]['prenez'] === $prenez)
             ->filter(fn ($f) => $estado === 'todos' || ($estado === 'baja') === ($f['fecha_baja'] !== null))
             ->filter(fn ($f) => $buscar === '' || str_contains(mb_strtolower($f['identificacion'].' '.($f['nombre'] ?? '')), $buscar))
             ->values();
         $tratamientos = $this->consulta->tratamientos($fichas)->groupBy('ficha_id');
 
-        return view('consulta.ganado', compact('granja', 'fichas', 'tratamientos', 'buscar', 'estado'));
+        return view('consulta.ganado', compact('granja', 'fichas', 'tratamientos', 'buscar', 'estado', 'etapa', 'aptitud', 'prenez', 'valoraciones'));
     }
 
     public function ficha(Request $request, string $id)
@@ -166,6 +174,8 @@ class ConsultaController extends Controller
         return $this->mostrarReporte($request, 'consulta.reportes', 'resumen-'.$periodo, [
             'granja' => $granja,
             'periodo' => $periodo,
+            'totalAnimales' => $fichas->count(),
+            'totalAtenciones' => $fichas->sum(fn ($f) => $this->consulta->atenciones($f['id'])->count()),
             'desde' => $desde,
             'semanas' => collect($semanas),
             'tratamientos' => $tratamientos,
