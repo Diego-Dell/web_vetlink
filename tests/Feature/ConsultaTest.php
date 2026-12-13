@@ -29,16 +29,16 @@ class ConsultaTest extends TestCase
     private function simularSupabase(string $rol = 'dueno'): void
     {
         Http::fake([
-            'vetlink-api.onrender.com/api/datos/rest/v1/cuentas*' => Http::response([['activa' => true, 'administrador_tecnico' => $rol === 'administrador']]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/granjas*' => Http::response([['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/vinculaciones*' => Http::response([['rol' => $rol, 'granjas' => ['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/fichas_bovinas*' => Http::response([['id' => self::FICHA, 'granja_id' => self::GRANJA, 'identificacion' => 'BO-1042', 'nombre' => 'Luna', 'raza' => 'Holando', 'etapa' => 'vaca', 'nacimiento' => null, 'fecha_baja' => null, 'motivo_baja' => null]]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/tratamientos*' => Http::response([['id' => self::TRAT, 'ficha_id' => self::FICHA, 'medicamento' => 'Cefalexina', 'dosis' => 5, 'unidad' => 'ml', 'via' => 'Intramuscular', 'frecuencia' => '24 h', 'duracion' => '10 días', 'inicio' => now()->toDateString(), 'fecha_fin' => null, 'anulado' => false, 'retiro' => null]]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/aplicaciones*' => Http::response([['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento'], ['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento']]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/eventos_reproductivos*' => Http::response([['ficha_id' => self::FICHA, 'aptitud' => 'apta', 'prenez' => 'vacia', 'tipo' => 'parto', 'fecha' => '2026-11-22', 'detalle' => 'Parto registrado']]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/observaciones_cuidados*' => Http::response([['fecha_hora' => '2026-11-22T12:00:00Z', 'observado' => 'Come bien', 'cuidado_realizado' => 'Agua fresca']]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/prevenciones*' => Http::response([['id' => 'p1', 'ficha_id' => self::FICHA, 'tipo' => 'control', 'nombre' => 'Control de preñez', 'fecha_programada' => '2026-11-20', 'estado' => 'realizada', 'dosis' => null, 'unidad' => null, 'resultado' => 'Preñada 60 días']]),
-            'vetlink-api.onrender.com/api/datos/rest/v1/atenciones_clinicas*' => Http::response([['fecha' => '2026-11-22T10:00:00Z', 'tipo' => 'diagnostico', 'detalle' => 'Mastitis leve']]),
+            'supabase.prueba/rest/v1/cuentas*' => Http::response([['activa' => true, 'administrador_tecnico' => $rol === 'administrador']]),
+            'supabase.prueba/rest/v1/granjas*' => Http::response([['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]),
+            'supabase.prueba/rest/v1/vinculaciones*' => Http::response([['rol' => $rol, 'granjas' => ['id' => self::GRANJA, 'nombre' => 'Los Pinos', 'confirmada' => true]]]),
+            'supabase.prueba/rest/v1/fichas_bovinas*' => Http::response([['id' => self::FICHA, 'granja_id' => self::GRANJA, 'identificacion' => 'BO-1042', 'nombre' => 'Luna', 'raza' => 'Holando', 'etapa' => 'vaca', 'nacimiento' => null, 'fecha_baja' => null, 'motivo_baja' => null]]),
+            'supabase.prueba/rest/v1/tratamientos*' => Http::response([['id' => self::TRAT, 'ficha_id' => self::FICHA, 'medicamento' => 'Cefalexina', 'dosis' => 5, 'unidad' => 'ml', 'via' => 'Intramuscular', 'frecuencia' => '24 h', 'duracion' => '10 días', 'inicio' => now()->toDateString(), 'fecha_fin' => null, 'anulado' => false, 'retiro' => null]]),
+            'supabase.prueba/rest/v1/aplicaciones*' => Http::response([['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento'], ['tratamiento_id' => self::TRAT, 'fecha_hora_real' => '2026-11-22T12:00:00Z', 'dosis' => 5, 'unidad' => 'ml', 'observacion' => null, 'tipo' => 'tratamiento']]),
+            'supabase.prueba/rest/v1/eventos_reproductivos*' => Http::response([['ficha_id' => self::FICHA, 'aptitud' => 'apta', 'prenez' => 'vacia', 'tipo' => 'parto', 'fecha' => '2026-11-22', 'detalle' => 'Parto registrado']]),
+            'supabase.prueba/rest/v1/observaciones_cuidados*' => Http::response([['fecha_hora' => '2026-11-22T12:00:00Z', 'observado' => 'Come bien', 'cuidado_realizado' => 'Agua fresca']]),
+            'supabase.prueba/rest/v1/prevenciones*' => Http::response([['id' => 'p1', 'ficha_id' => self::FICHA, 'tipo' => 'control', 'nombre' => 'Control de preñez', 'fecha_programada' => '2026-11-20', 'estado' => 'realizada', 'dosis' => null, 'unidad' => null, 'resultado' => 'Preñada 60 días']]),
+            'supabase.prueba/rest/v1/atenciones_clinicas*' => Http::response([['fecha' => '2026-11-22T10:00:00Z', 'tipo' => 'diagnostico', 'detalle' => 'Mastitis leve']]),
         ]);
         Http::preventStrayRequests();
     }
@@ -63,14 +63,14 @@ class ConsultaTest extends TestCase
         }
     }
 
-    public function test_lee_datos_por_render_solo_con_get_y_muestra_el_contador(): void
+    public function test_lee_supabase_directo_solo_con_get_y_muestra_el_contador(): void
     {
         $this->simularSupabase();
         $this->conSesion()->get('/app')->assertOk()
             ->assertSee('Los Pinos')->assertSee('Número de aplicaciones: 2/10')->assertSee('Faltan 8');
-        Http::assertSent(fn ($p) => str_starts_with($p->url(), 'https://vetlink-api.onrender.com/api/datos/rest/v1/') && $p->hasHeader('apikey', 'clave') && $p->hasHeader('Authorization', 'Bearer t'));
+        Http::assertSent(fn ($p) => str_starts_with($p->url(), 'https://supabase.prueba/rest/v1/') && $p->hasHeader('apikey', 'clave') && $p->hasHeader('Authorization', 'Bearer t'));
         Http::assertNotSent(fn ($p) => $p->method() !== 'GET');
-        Http::assertNotSent(fn ($p) => str_contains($p->url(), 'supabase.prueba/rest/v1'));
+        Http::assertNotSent(fn ($p) => str_contains($p->url(), 'onrender.com'));
     }
 
     public function test_ganado_y_ficha_en_estilo_movil(): void
@@ -121,7 +121,7 @@ class ConsultaTest extends TestCase
 
     public function test_token_rechazado_vuelve_a_iniciar_sesion(): void
     {
-        Http::fake(['vetlink-api.onrender.com/*' => Http::response([], 401)]);
+        Http::fake(['supabase.prueba/*' => Http::response([], 401)]);
         $this->conSesion()->get('/app')->assertRedirect('/login');
     }
 
@@ -198,7 +198,7 @@ class ConsultaTest extends TestCase
 
     public function test_el_total_viene_de_la_base_cuando_esta_disponible(): void
     {
-        Http::fake(['vetlink-api.onrender.com/api/datos/rest/v1/tratamientos*' => Http::response([['id' => self::TRAT, 'ficha_id' => self::FICHA, 'medicamento' => 'Cefalexina', 'dosis' => 5, 'unidad' => 'ml', 'via' => 'Intramuscular', 'frecuencia' => '24 h', 'duracion' => '10 días', 'inicio' => now()->toDateString(), 'fecha_fin' => null, 'anulado' => false, 'retiro' => null, 'total_dosis' => 12]])]);
+        Http::fake(['supabase.prueba/rest/v1/tratamientos*' => Http::response([['id' => self::TRAT, 'ficha_id' => self::FICHA, 'medicamento' => 'Cefalexina', 'dosis' => 5, 'unidad' => 'ml', 'via' => 'Intramuscular', 'frecuencia' => '24 h', 'duracion' => '10 días', 'inicio' => now()->toDateString(), 'fecha_fin' => null, 'anulado' => false, 'retiro' => null, 'total_dosis' => 12]])]);
         $this->simularSupabase();
         $this->conSesion()->get('/app')->assertOk()->assertSee('Número de aplicaciones: 2/12');
         Http::assertSent(fn ($p) => str_contains(urldecode($p->url()), 'total_dosis'));
