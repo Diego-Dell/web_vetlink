@@ -9,7 +9,8 @@ class AccesoController extends Controller
 {
     public function landing()
     {
-        return view('landing');
+        // Permite verificar en producción qué versión de la web se desplegó.
+        return response()->view('landing')->header('X-VetLink-Revision', config('vetlink.revision'));
     }
 
     public function formulario(Request $request)

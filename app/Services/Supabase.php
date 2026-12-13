@@ -7,7 +7,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-// 1. Facade de Supabase: iniciar sesión con Auth y leer tablas con el token de la persona (RLS).
+// Autenticación, renovación y cierre de la sesión de Supabase.
 class Supabase
 {
     private function url(): string
@@ -67,18 +67,6 @@ class Supabase
             $this->cliente()->withToken($token)->post($this->url().'/auth/v1/logout');
         } catch (ConnectionException) {
         }
-    }
-
-    // 5. Única operación sobre los datos: lectura (GET). La web nunca crea, modifica ni borra.
-    public function leer(string $token, string $tabla, array $filtros = []): array
-    {
-        $respuesta = $this->cliente()->withToken($token)->get($this->url().'/rest/v1/'.$tabla, $filtros);
-        if ($respuesta->status() === 401) {
-            throw new SesionVencida;
-        }
-        $respuesta->throw();
-
-        return $respuesta->json() ?? [];
     }
 
     private function sesionDesde(array $datos): array

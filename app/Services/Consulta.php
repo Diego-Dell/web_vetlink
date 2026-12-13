@@ -6,14 +6,14 @@ use App\Support\Dosis;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 
-// 1. Datos de la granja elegida leídos de Supabase; las políticas RLS deciden qué ve cada cuenta.
+// 1. Datos de la granja elegida consultados mediante Render; las políticas RLS deciden qué ve cada cuenta.
 class Consulta
 {
-    public function __construct(private Supabase $supabase) {}
+    public function __construct(private DatosRender $api) {}
 
     private function leer(string $tabla, array $filtros = []): Collection
     {
-        return collect($this->supabase->leer(session('vetlink.token'), $tabla, $filtros));
+        return collect($this->api->leer(session('vetlink.token'), $tabla, $filtros));
     }
 
     private static function en(Collection $ids): string
